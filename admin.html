@@ -120,6 +120,16 @@
           >
             Microblog Updates (<span id="posts-tab-count">0</span>)
           </button>
+          <button
+            id="tab-orders"
+            class="tab-btn"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-orders"
+          >
+            Orders / Pesanan Masuk (<span id="orders-tab-count">0</span>)
+          </button>
         </div>
 
         <!-- Product CRUD Panel -->
@@ -299,6 +309,17 @@
             </section>
           </div>
         </div>
+
+        <!-- Customer Orders Approval Panel -->
+        <div id="panel-orders" role="tabpanel" aria-labelledby="tab-orders" hidden>
+          <section class="admin-card" aria-labelledby="orders-heading">
+            <h2 id="orders-heading">Customer Orders / Pesanan Masuk</h2>
+            <p class="section-lead mb-md">
+              Demo orders submitted from the storefront Brew Bag appear here. Click "Finish Order" to mark pending orders as completed in localStorage.
+            </p>
+            <div id="admin-orders-container" aria-live="polite"></div>
+          </section>
+        </div>
       </section>
     </main>
 
@@ -309,6 +330,8 @@
       </div>
     </footer>
   </div>
+
+  <div id="admin-toast" class="status-toast" role="status" aria-live="polite" hidden></div>
 
   <script defer src="./js/sanitize.js"></script>
   <script defer src="./js/store.js"></script>

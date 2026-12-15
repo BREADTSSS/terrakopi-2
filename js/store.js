@@ -5,8 +5,11 @@
     products: 'terrakopi_products_v1',
     posts: 'terrakopi_posts_v1',
     cart: 'terrakopi_cart_v1',
+    orders: 'terrakopi_orders_v1',
     demoAuth: 'terrakopi_demo_session_v1'
   };
+
+  const ALLOWED_ORDER_STATUSES = ['Pending', 'Finished'];
 
   const DEFAULT_PRODUCTS = [
     {
@@ -100,6 +103,22 @@
     return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
   }
 
+  function makeOrderId(existingOrders) {
+    const used = new Set(
+      (existingOrders || []).map(function (order) {
+        return order.id;
+      })
+    );
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      const candidate = '#TK-' + code;
+      if (!used.has(candidate)) {
+        return candidate;
+      }
+    }
+    return '#TK-' + String(Date.now()).slice(-4);
+  }
+
   function validateStoredProduct(item) {
     if (!item || typeof item !== 'object') {
       return null;
@@ -124,6 +143,54 @@
     }
     const id = S.sanitizeText(item.id, 60) || makeId('post');
     return Object.assign({ id: id }, check.data);
+  }
+
+  function validateStoredOrderItem(row) {
+    if (!row || typeof row !== 'object') {
+      return null;
+    }
+    const S = window.TerraKopiSanitize;
+    const name = S.sanitizeText(row.name, 80);
+    const productId = S.sanitizeText(row.productId, 60);
+    const qty = Number(row.qty);
+    const price = S.sanitizePrice(row.price);
+    if (!name || !Number.isInteger(qty) || qty < 1 || qty > 99 || price === null) {
+      return null;
+    }
+    return {
+      productId: productId || 'item',
+      name: name,
+      qty: qty,
+      price: price
+    };
+  }
+
+  function validateStoredOrder(order) {
+    if (!order || typeof order !== 'object' || !Array.isArray(order.items)) {
+      return null;
+    }
+    const S = window.TerraKopiSanitize;
+    const id = S.sanitizeText(order.id, 24);
+    const createdAt = S.sanitizeText(order.createdAt, 40) || new Date().toISOString();
+    const status = ALLOWED_ORDER_STATUSES.includes(order.status) ? order.status : 'Pending';
+    const items = [];
+    for (let i = 0; i < order.items.length; i += 1) {
+      const validRow = validateStoredOrderItem(order.items[i]);
+      if (validRow) {
+        items.push(validRow);
+      }
+    }
+    const total = S.sanitizePrice(order.total);
+    if (!id || items.length === 0 || total === null) {
+      return null;
+    }
+    return {
+      id: id,
+      createdAt: createdAt,
+      items: items,
+      total: total,
+      status: status
+    };
   }
 
   function readCollection(key, defaults, itemValidator) {
@@ -289,6 +356,119 @@
     return saved.ok ? { ok: true, items: next } : { ok: false, error: saved.error };
   }
 
+  function getOrders() {
+    const S = window.TerraKopiSanitize;
+    let raw;
+    try {
+      raw = window.localStorage.getItem(KEYS.orders);
+    } catch (err) {
+      return {
+        ok: false,
+        items: [],
+        error: 'Browser storage is unavailable in this window.'
+      };
+    }
+
+    if (raw === null) {
+      return { ok: true, items: [] };
+    }
+
+    const parsed = S.safeJsonParse(raw);
+    if (!parsed.ok || !Array.isArray(parsed.value)) {
+      return {
+        ok: false,
+        items: [],
+        corrupted: true,
+        error: 'Saved order data could not be read because the JSON was corrupted.'
+      };
+    }
+
+    const sanitized = [];
+    for (let i = 0; i < parsed.value.length; i += 1) {
+      const validOrder = validateStoredOrder(parsed.value[i]);
+      if (validOrder) {
+        sanitized.push(validOrder);
+      }
+    }
+
+    if (parsed.value.length > 0 && sanitized.length === 0) {
+      return {
+        ok: false,
+        items: [],
+        corrupted: true,
+        error: 'Stored order records failed validation and were blocked from rendering.'
+      };
+    }
+
+    return { ok: true, items: sanitized };
+  }
+
+  function createOrder(rawItems) {
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
+      return { ok: false, error: 'Order must contain at least one item.' };
+    }
+
+    const items = [];
+    let total = 0;
+    for (let i = 0; i < rawItems.length; i += 1) {
+      const validRow = validateStoredOrderItem(rawItems[i]);
+      if (validRow) {
+        items.push(validRow);
+        total += validRow.price * validRow.qty;
+      }
+    }
+
+    if (items.length === 0) {
+      return { ok: false, error: 'Order items failed validation.' };
+    }
+
+    const existing = getOrders();
+    const list = existing.ok ? existing.items : [];
+    const record = {
+      id: makeOrderId(list),
+      createdAt: new Date().toISOString(),
+      items: items,
+      total: Math.round(total * 100) / 100,
+      status: 'Pending'
+    };
+
+    list.unshift(record);
+    const saved = writeCollection(KEYS.orders, list);
+    if (!saved.ok) {
+      return { ok: false, error: saved.error };
+    }
+    return { ok: true, order: record, items: list };
+  }
+
+  function finishOrder(orderId) {
+    const current = getOrders();
+    if (!current.ok) {
+      return { ok: false, error: current.error };
+    }
+    let updatedOrder = null;
+    const next = current.items.map(function (order) {
+      if (order.id === orderId) {
+        updatedOrder = Object.assign({}, order, { status: 'Finished' });
+        return updatedOrder;
+      }
+      return order;
+    });
+
+    if (!updatedOrder) {
+      return { ok: false, error: 'Order was not found.' };
+    }
+
+    const saved = writeCollection(KEYS.orders, next);
+    if (!saved.ok) {
+      return { ok: false, error: saved.error };
+    }
+    return { ok: true, order: updatedOrder, items: next };
+  }
+
+  function clearOrders() {
+    return writeCollection(KEYS.orders, []);
+  }
+
   function resetDemoData() {
     saveProducts(cloneDefaults(DEFAULT_PRODUCTS));
     savePosts(cloneDefaults(DEFAULT_POSTS));
@@ -331,6 +511,10 @@
     getPosts: getPosts,
     upsertPost: upsertPost,
     deletePost: deletePost,
+    getOrders: getOrders,
+    createOrder: createOrder,
+    finishOrder: finishOrder,
+    clearOrders: clearOrders,
     resetDemoData: resetDemoData,
     getCart: getCart,
     saveCart: saveCart

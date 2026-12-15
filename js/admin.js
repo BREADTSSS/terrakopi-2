@@ -13,6 +13,8 @@
   const DEMO_EMAIL = 'demo@terrakopi.local';
   const DEMO_PASSPHRASE = 'terrakopi-demo';
 
+  let toastTimer = null;
+
   const loginView = document.getElementById('login-view');
   const workspaceView = document.getElementById('workspace-view');
   const logoutBtn = document.getElementById('admin-logout-btn');
@@ -21,13 +23,17 @@
   const loginPassphrase = document.getElementById('login-passphrase');
   const loginFeedback = document.getElementById('login-feedback');
   const fillDemoBtn = document.getElementById('fill-demo-btn');
+  const toastEl = document.getElementById('admin-toast');
 
   const tabProducts = document.getElementById('tab-products');
   const tabPosts = document.getElementById('tab-posts');
+  const tabOrders = document.getElementById('tab-orders');
   const panelProducts = document.getElementById('panel-products');
   const panelPosts = document.getElementById('panel-posts');
+  const panelOrders = document.getElementById('panel-orders');
   const productsTabCount = document.getElementById('products-tab-count');
   const postsTabCount = document.getElementById('posts-tab-count');
+  const ordersTabCount = document.getElementById('orders-tab-count');
 
   const productForm = document.getElementById('product-form');
   const productFormHeading = document.getElementById('product-form-heading');
@@ -56,10 +62,25 @@
   const postCancelBtn = document.getElementById('post-cancel-btn');
   const postFeedback = document.getElementById('post-feedback');
   const postListEl = document.getElementById('admin-post-list');
+  const ordersContainerEl = document.getElementById('admin-orders-container');
 
   const previewLoadingBtn = document.getElementById('preview-loading-btn');
   const simulateCorruptBtn = document.getElementById('simulate-corrupt-btn');
   const resetDemoBtn = document.getElementById('reset-demo-btn');
+
+  function showToast(message) {
+    if (!toastEl) {
+      return;
+    }
+    toastEl.textContent = message;
+    toastEl.hidden = false;
+    if (toastTimer) {
+      window.clearTimeout(toastTimer);
+    }
+    toastTimer = window.setTimeout(function () {
+      toastEl.hidden = true;
+    }, 3200);
+  }
 
   function isSignedIn() {
     try {
@@ -103,11 +124,34 @@
   }
 
   function activateTab(tabName) {
-    const isProducts = tabName === 'products';
-    tabProducts.setAttribute('aria-selected', isProducts ? 'true' : 'false');
-    tabPosts.setAttribute('aria-selected', isProducts ? 'false' : 'true');
-    panelProducts.hidden = !isProducts;
-    panelPosts.hidden = isProducts;
+    const map = [
+      { key: 'products', tab: tabProducts, panel: panelProducts },
+      { key: 'posts', tab: tabPosts, panel: panelPosts },
+      { key: 'orders', tab: tabOrders, panel: panelOrders }
+    ];
+    map.forEach(function (entry) {
+      const selected = entry.key === tabName;
+      if (entry.tab) {
+        entry.tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+      }
+      if (entry.panel) {
+        entry.panel.hidden = !selected;
+      }
+    });
+  }
+
+  function formatOrderTimestamp(isoString) {
+    const parsed = new Date(isoString);
+    if (Number.isNaN(parsed.getTime())) {
+      return isoString;
+    }
+    return parsed.toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
   }
 
   function resetProductForm() {
@@ -317,18 +361,131 @@
     });
   }
 
+  function renderOrdersList() {
+    if (!ordersContainerEl) {
+      return;
+    }
+    const result = Store.getOrders();
+    ordersContainerEl.replaceChildren();
+
+    if (!result.ok) {
+      if (ordersTabCount) {
+        ordersTabCount.textContent = '0';
+      }
+      ordersContainerEl.appendChild(
+        UI.createErrorState(
+          'Order storage is corrupted',
+          result.error,
+          'Clear Corrupted Orders',
+          function () {
+            Store.clearOrders();
+            renderOrdersList();
+            showToast('Cleared corrupted order storage.');
+          }
+        )
+      );
+      return;
+    }
+
+    if (ordersTabCount) {
+      ordersTabCount.textContent = String(result.items.length);
+    }
+
+    if (result.items.length === 0) {
+      ordersContainerEl.appendChild(
+        UI.createEmptyState(
+          'No customer orders yet',
+          'Add items to the Brew Bag on index.html and submit a demo order to review and approve incoming orders here.'
+        )
+      );
+      return;
+    }
+
+    const wrap = UI.el('div', 'orders-table-wrap');
+    const table = UI.el('table', 'orders-table');
+
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    ['Order ID', 'Date / Time', 'Items Ordered', 'Total', 'Status', 'Actions'].forEach(function (col) {
+      const th = UI.el('th', '', col);
+      th.scope = 'col';
+      headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    result.items.forEach(function (order) {
+      const tr = document.createElement('tr');
+
+      const idCell = document.createElement('td');
+      idCell.appendChild(UI.el('strong', '', order.id));
+
+      const dateCell = UI.el('td', '', formatOrderTimestamp(order.createdAt));
+
+      const itemsCell = document.createElement('td');
+      const itemsList = UI.el('ul', 'order-items-cell');
+      order.items.forEach(function (row) {
+        itemsList.appendChild(UI.el('li', '', row.name + ' x' + row.qty));
+      });
+      itemsCell.appendChild(itemsList);
+
+      const totalCell = document.createElement('td');
+      totalCell.appendChild(UI.el('strong', '', S.formatUsd(order.total)));
+
+      const statusCell = document.createElement('td');
+      const isFinished = order.status === 'Finished';
+      const badgeClass = isFinished ? 'status-badge status-badge--finished' : 'status-badge status-badge--pending';
+      statusCell.appendChild(UI.el('span', badgeClass, order.status));
+
+      const actionCell = document.createElement('td');
+      const finishBtn = UI.el('button', isFinished ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm', isFinished ? 'Completed' : 'Finish Order');
+      finishBtn.type = 'button';
+      finishBtn.disabled = isFinished;
+      if (!isFinished) {
+        finishBtn.addEventListener('click', function () {
+          const updated = Store.finishOrder(order.id);
+          if (updated.ok) {
+            renderOrdersList();
+            showToast('Order ' + order.id + ' marked as Finished.');
+          } else {
+            showToast(updated.error || 'Could not update order.');
+          }
+        });
+      }
+      actionCell.appendChild(finishBtn);
+
+      tr.appendChild(idCell);
+      tr.appendChild(dateCell);
+      tr.appendChild(itemsCell);
+      tr.appendChild(totalCell);
+      tr.appendChild(statusCell);
+      tr.appendChild(actionCell);
+      tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    ordersContainerEl.appendChild(wrap);
+  }
+
   function renderWorkspace(withLoading) {
     if (withLoading) {
       productListEl.replaceChildren(UI.createLoadingState('Reading products from browser localStorage...'));
       postListEl.replaceChildren(UI.createLoadingState('Reading updates from browser localStorage...'));
+      if (ordersContainerEl) {
+        ordersContainerEl.replaceChildren(UI.createLoadingState('Reading customer orders from browser localStorage...'));
+      }
       window.setTimeout(function () {
         renderProductList();
         renderPostList();
+        renderOrdersList();
       }, 450);
       return;
     }
     renderProductList();
     renderPostList();
+    renderOrdersList();
   }
 
   fillDemoBtn.addEventListener('click', function () {
@@ -370,6 +527,13 @@
   tabPosts.addEventListener('click', function () {
     activateTab('posts');
   });
+
+  if (tabOrders) {
+    tabOrders.addEventListener('click', function () {
+      activateTab('orders');
+      renderOrdersList();
+    });
+  }
 
   productForm.addEventListener('submit', function (event) {
     event.preventDefault();
@@ -463,6 +627,20 @@
     resetPostForm();
     renderWorkspace(false);
     showFeedback(productFeedback, 'Restored default TerraKopi products and microblog updates.', false);
+  });
+
+  // Sync incoming storefront orders and edits across browser tabs.
+  window.addEventListener('storage', function (event) {
+    if (!isSignedIn()) {
+      return;
+    }
+    if (event.key === Store.KEYS.orders || event.key === null) {
+      renderOrdersList();
+    }
+    if (event.key === Store.KEYS.products || event.key === Store.KEYS.posts || event.key === null) {
+      renderProductList();
+      renderPostList();
+    }
   });
 
   postDateInput.value = new Date().toISOString().slice(0, 10);

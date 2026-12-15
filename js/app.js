@@ -9,8 +9,39 @@
     return;
   }
 
+  function t(key, params) {
+    if (window.TerraKopiI18n && typeof window.TerraKopiI18n.t === 'function') {
+      return window.TerraKopiI18n.t(key, params);
+    }
+    return key;
+  }
+
+  function translateCategory(rawCategory) {
+    if (window.TerraKopiI18n && typeof window.TerraKopiI18n.translateCategory === 'function') {
+      return window.TerraKopiI18n.translateCategory(rawCategory);
+    }
+    return rawCategory;
+  }
+
+  function localizeProduct(product) {
+    if (window.TerraKopiI18n && typeof window.TerraKopiI18n.localizeProduct === 'function') {
+      return window.TerraKopiI18n.localizeProduct(product);
+    }
+    return Object.assign({}, product, { categoryLabel: product.category });
+  }
+
+  function localizePost(post) {
+    if (window.TerraKopiI18n && typeof window.TerraKopiI18n.localizePost === 'function') {
+      return window.TerraKopiI18n.localizePost(post);
+    }
+    return Object.assign({}, post, { categoryLabel: post.category });
+  }
+
   let activeCategory = 'All';
   let currentProducts = [];
+  let currentPosts = [];
+  let activeModal = null;
+  let lastConfirmedOrder = null;
   let cart = Store.getCart();
   let toastTimer = null;
 
@@ -18,6 +49,7 @@
   const postsEl = document.getElementById('posts-container');
   const cartCountEl = document.getElementById('cart-count');
   const cartItemsEl = document.getElementById('cart-items-list');
+  const cartSummaryEl = document.getElementById('cart-summary-section');
   const cartSubtotalEl = document.getElementById('cart-subtotal');
   const openCartBtn = document.getElementById('open-cart-btn');
   const checkoutBtn = document.getElementById('cart-checkout-btn');
@@ -30,11 +62,17 @@
 
   const detailDialog = UI.createDialogController(
     document.getElementById('detail-modal-backdrop'),
-    document.getElementById('detail-modal-close')
+    document.getElementById('detail-modal-close'),
+    function () {
+      activeModal = null;
+    }
   );
   const cartDialog = UI.createDialogController(
     document.getElementById('cart-drawer-backdrop'),
-    document.getElementById('cart-drawer-close')
+    document.getElementById('cart-drawer-close'),
+    function () {
+      lastConfirmedOrder = null;
+    }
   );
 
   function showToast(message) {
@@ -48,7 +86,7 @@
     }
     toastTimer = window.setTimeout(function () {
       toastEl.hidden = true;
-    }, 3200);
+    }, 3400);
   }
 
   function closeMobileMenu() {
@@ -82,56 +120,87 @@
     });
   }
 
-  function openProductModal(product, triggerEl) {
+  function populateProductModal(product) {
     const tagEl = document.getElementById('detail-modal-tag');
     const titleEl = document.getElementById('detail-modal-title');
     const bodyEl = document.getElementById('detail-modal-body');
+    const view = localizeProduct(product);
 
-    tagEl.textContent = product.category;
-    titleEl.textContent = product.name;
+    tagEl.textContent = view.categoryLabel;
+    titleEl.textContent = view.name;
     bodyEl.replaceChildren();
 
     const img = document.createElement('img');
     img.className = 'modal-image';
     img.src = S.sanitizeImagePath(product.image);
-    img.alt = product.name + ' closeup';
+    img.alt = view.name;
     img.width = 720;
     img.height = 540;
     bodyEl.appendChild(img);
 
-    bodyEl.appendChild(UI.el('p', 'product-origin', product.origin + ' | ' + product.weight));
+    bodyEl.appendChild(UI.el('p', 'product-origin', view.origin + ' | ' + view.weight));
     bodyEl.appendChild(UI.el('p', 'product-price', S.formatUsd(product.price)));
-    bodyEl.appendChild(UI.el('p', '', product.description));
+    bodyEl.appendChild(UI.el('p', '', view.description));
 
-    const addBtn = UI.el('button', 'btn btn-primary', 'Add to Brew Bag');
+    const addBtn = UI.el('button', 'btn btn-primary', t('catalog.addToBrewBag'));
     addBtn.type = 'button';
     addBtn.addEventListener('click', function () {
       addToCart(product);
       detailDialog.close();
     });
     bodyEl.appendChild(addBtn);
+  }
 
+  function populatePostModal(post) {
+    const tagEl = document.getElementById('detail-modal-tag');
+    const titleEl = document.getElementById('detail-modal-title');
+    const bodyEl = document.getElementById('detail-modal-body');
+    const view = localizePost(post);
+
+    tagEl.textContent = view.categoryLabel + ' | ' + post.date;
+    titleEl.textContent = view.title;
+    bodyEl.replaceChildren();
+    bodyEl.appendChild(UI.el('p', '', view.excerpt));
+    bodyEl.appendChild(UI.el('p', 'form-hint', t('updates.modalFooterNote')));
+  }
+
+  function openProductModal(product, triggerEl) {
+    activeModal = { type: 'product', id: product.id };
+    populateProductModal(product);
     detailDialog.open(triggerEl);
   }
 
   function openPostModal(post, triggerEl) {
-    const tagEl = document.getElementById('detail-modal-tag');
-    const titleEl = document.getElementById('detail-modal-title');
-    const bodyEl = document.getElementById('detail-modal-body');
-
-    tagEl.textContent = post.category + ' | ' + post.date;
-    titleEl.textContent = post.title;
-    bodyEl.replaceChildren();
-    bodyEl.appendChild(UI.el('p', '', post.excerpt));
-    bodyEl.appendChild(
-      UI.el(
-        'p',
-        'form-hint',
-        'Published via TerraKopi client-side demo microblog. Edit or remove entries in admin.html.'
-      )
-    );
-
+    activeModal = { type: 'post', id: post.id };
+    populatePostModal(post);
     detailDialog.open(triggerEl);
+  }
+
+  function refreshOpenModal() {
+    if (!activeModal || !detailDialog.isOpen()) {
+      return;
+    }
+    if (activeModal.type === 'product') {
+      const product = currentProducts.find(function (p) {
+        return p.id === activeModal.id;
+      });
+      if (product) {
+        populateProductModal(product);
+      } else {
+        detailDialog.close();
+      }
+      return;
+    }
+    if (activeModal.type === 'post') {
+      const post = currentPosts.find(function (p) {
+        return p.id === activeModal.id;
+      });
+      if (post) {
+        populatePostModal(post);
+      } else {
+        detailDialog.close();
+      }
+    }
   }
 
   function syncCartBadge() {
@@ -144,6 +213,7 @@
   }
 
   function addToCart(product) {
+    lastConfirmedOrder = null;
     const existing = cart.find(function (row) {
       return row.productId === product.id;
     });
@@ -155,10 +225,12 @@
     Store.saveCart(cart);
     syncCartBadge();
     renderCartDrawer();
-    showToast('Added ' + product.name + ' to your Brew Bag.');
+    const view = localizeProduct(product);
+    showToast(t('cart.toastAdded', { name: view.name }));
   }
 
   function updateCartQty(productId, delta) {
+    lastConfirmedOrder = null;
     cart = cart
       .map(function (row) {
         if (row.productId !== productId) {
@@ -174,9 +246,83 @@
     renderCartDrawer();
   }
 
+  function resolveOrderItemName(item) {
+    const matchingProduct = currentProducts.find(function (p) {
+      return p.id === item.productId;
+    });
+    if (matchingProduct) {
+      return localizeProduct(matchingProduct).name;
+    }
+    return item.name;
+  }
+
+  function renderOrderConfirmation(order) {
+    if (!cartItemsEl) {
+      return;
+    }
+    cartItemsEl.replaceChildren();
+    if (cartSummaryEl) {
+      cartSummaryEl.hidden = true;
+    }
+
+    const card = UI.el('section', 'order-confirm-card');
+    card.setAttribute('aria-live', 'polite');
+
+    card.appendChild(UI.el('span', 'tag tag--olive', t('cart.orderConfirmedBadge')));
+    card.appendChild(UI.el('h3', 'order-confirm-title', t('cart.orderThankYouTitle')));
+    card.appendChild(UI.el('p', 'order-confirm-body', t('cart.orderThankYouBody')));
+
+    const meta = UI.el('div', 'order-confirm-meta');
+    const idRow = UI.el('div', 'order-meta-row');
+    idRow.appendChild(UI.el('span', '', t('cart.orderIdLabel')));
+    idRow.appendChild(UI.el('strong', '', order.id));
+    meta.appendChild(idRow);
+
+    const statusRow = UI.el('div', 'order-meta-row');
+    statusRow.appendChild(UI.el('span', '', t('cart.orderStatusLabel')));
+    statusRow.appendChild(UI.el('span', 'status-badge status-badge--pending', t('cart.orderStatusPending')));
+    meta.appendChild(statusRow);
+    card.appendChild(meta);
+
+    card.appendChild(UI.el('h4', 'order-summary-heading', t('cart.orderSummaryHeading')));
+    const list = UI.el('ul', 'order-summary-list');
+    order.items.forEach(function (item) {
+      const li = UI.el('li', 'order-summary-row');
+      li.appendChild(UI.el('span', '', resolveOrderItemName(item) + ' x' + item.qty));
+      li.appendChild(UI.el('strong', '', S.formatUsd(item.price * item.qty)));
+      list.appendChild(li);
+    });
+    card.appendChild(list);
+
+    const totalRow = UI.el('div', 'order-confirm-total');
+    totalRow.appendChild(UI.el('span', '', t('cart.orderTotalLabel')));
+    totalRow.appendChild(UI.el('strong', '', S.formatUsd(order.total)));
+    card.appendChild(totalRow);
+
+    const continueBtn = UI.el('button', 'btn btn-primary w-full', t('cart.continueShopping'));
+    continueBtn.type = 'button';
+    continueBtn.addEventListener('click', function () {
+      lastConfirmedOrder = null;
+      cartDialog.close();
+      renderCartDrawer();
+    });
+    card.appendChild(continueBtn);
+
+    cartItemsEl.appendChild(card);
+  }
+
   function renderCartDrawer() {
     if (!cartItemsEl || !cartSubtotalEl) {
       return;
+    }
+
+    if (lastConfirmedOrder) {
+      renderOrderConfirmation(lastConfirmedOrder);
+      return;
+    }
+
+    if (cartSummaryEl) {
+      cartSummaryEl.hidden = false;
     }
     cartItemsEl.replaceChildren();
 
@@ -191,10 +337,7 @@
 
     if (validRows.length === 0) {
       cartItemsEl.appendChild(
-        UI.createEmptyState(
-          'Your Brew Bag is empty',
-          'Choose a single-origin bag or manual brew tool from the catalog to test the bag flow.'
-        )
+        UI.createEmptyState(t('cart.emptyTitle'), t('cart.emptyDetail'))
       );
       cartSubtotalEl.textContent = '$0.00';
       if (checkoutBtn) {
@@ -206,12 +349,13 @@
     let subtotal = 0;
     validRows.forEach(function (row) {
       const product = productMap.get(row.productId);
+      const view = localizeProduct(product);
       const lineTotal = product.price * row.qty;
       subtotal += lineTotal;
 
       const rowEl = UI.el('div', 'cart-row');
       const top = UI.el('div', 'cart-row-top');
-      top.appendChild(UI.el('strong', '', product.name));
+      top.appendChild(UI.el('strong', '', view.name));
       top.appendChild(UI.el('span', '', S.formatUsd(lineTotal)));
 
       const controls = UI.el('div', 'cart-row-controls');
@@ -219,16 +363,16 @@
 
       const decBtn = UI.el('button', 'btn btn-secondary btn-sm', '-');
       decBtn.type = 'button';
-      decBtn.setAttribute('aria-label', 'Decrease quantity of ' + product.name);
+      decBtn.setAttribute('aria-label', t('a11y.decreaseQty', { name: view.name }));
       decBtn.addEventListener('click', function () {
         updateCartQty(product.id, -1);
       });
 
-      const qtyText = UI.el('span', '', 'Qty: ' + row.qty);
+      const qtyText = UI.el('span', '', t('cart.qtyPrefix') + row.qty);
 
       const incBtn = UI.el('button', 'btn btn-secondary btn-sm', '+');
       incBtn.type = 'button';
-      incBtn.setAttribute('aria-label', 'Increase quantity of ' + product.name);
+      incBtn.setAttribute('aria-label', t('a11y.increaseQty', { name: view.name }));
       incBtn.addEventListener('click', function () {
         updateCartQty(product.id, 1);
       });
@@ -237,7 +381,7 @@
       qtyGroup.appendChild(qtyText);
       qtyGroup.appendChild(incBtn);
 
-      const removeBtn = UI.el('button', 'btn btn-danger btn-sm', 'Remove');
+      const removeBtn = UI.el('button', 'btn btn-danger btn-sm', t('cart.remove'));
       removeBtn.type = 'button';
       removeBtn.addEventListener('click', function () {
         updateCartQty(product.id, -row.qty);
@@ -268,13 +412,13 @@
       currentProducts = [];
       catalogEl.appendChild(
         UI.createErrorState(
-          'Catalog storage needs recovery',
+          t('catalog.errorTitle'),
           result.error,
-          'Restore Default Catalog',
+          t('catalog.errorAction'),
           function () {
             Store.resetDemoData();
             renderAllData(false);
-            showToast('Default TerraKopi demo catalog restored.');
+            showToast(t('catalog.toastRestored'));
           }
         )
       );
@@ -291,20 +435,19 @@
 
     if (visible.length === 0) {
       const isFiltered = activeCategory !== 'All' && currentProducts.length > 0;
+      const categoryLabel = translateCategory(activeCategory);
       catalogEl.appendChild(
         UI.createEmptyState(
-          isFiltered ? 'No items in "' + activeCategory + '"' : 'No products in the catalog yet',
-          isFiltered
-            ? 'Clear the active category filter to view all roasts and brew gear.'
-            : 'All demo products were deleted in the Admin Dashboard. Restore demo items or add a new product in admin.html.',
-          isFiltered ? 'Show All Products' : 'Restore Demo Catalog',
+          isFiltered ? t('catalog.emptyFilteredTitle', { category: categoryLabel }) : t('catalog.emptyAllTitle'),
+          isFiltered ? t('catalog.emptyFilteredDetail') : t('catalog.emptyAllDetail'),
+          isFiltered ? t('catalog.emptyFilteredAction') : t('catalog.emptyAllAction'),
           function () {
             if (isFiltered) {
               setCategoryFilter('All');
             } else {
               Store.resetDemoData();
               renderAllData(false);
-              showToast('Demo products restored.');
+              showToast(t('catalog.toastDemoRestored'));
             }
           }
         )
@@ -334,31 +477,34 @@
     postsEl.replaceChildren();
 
     if (!result.ok) {
+      currentPosts = [];
       postsEl.appendChild(
         UI.createErrorState(
-          'Microblog storage could not be read',
+          t('updates.errorTitle'),
           result.error,
-          'Restore Demo Updates',
+          t('updates.errorAction'),
           function () {
             Store.resetDemoData();
             renderAllData(false);
-            showToast('Demo microblog updates restored.');
+            showToast(t('updates.toastRestored'));
           }
         )
       );
       return;
     }
 
+    currentPosts = result.items;
+
     if (result.items.length === 0) {
       postsEl.appendChild(
         UI.createEmptyState(
-          'No updates published yet',
-          'Publish a roast log or brew guide from the Admin Dashboard, or restore the starter notes.',
-          'Restore Starter Updates',
+          t('updates.emptyTitle'),
+          t('updates.emptyDetail'),
+          t('updates.emptyAction'),
           function () {
             Store.resetDemoData();
             renderAllData(false);
-            showToast('Starter updates restored.');
+            showToast(t('updates.toastStarterRestored'));
           }
         )
       );
@@ -381,16 +527,18 @@
 
   function renderAllData(withBriefLoading) {
     if (withBriefLoading && catalogEl && postsEl) {
-      catalogEl.replaceChildren(UI.createLoadingState('Loading fresh roast lots and brew gear...'));
-      postsEl.replaceChildren(UI.createLoadingState('Loading latest roastery updates...'));
+      catalogEl.replaceChildren(UI.createLoadingState(t('catalog.loading')));
+      postsEl.replaceChildren(UI.createLoadingState(t('updates.loading')));
       window.setTimeout(function () {
         renderProducts();
         renderPosts();
+        refreshOpenModal();
       }, 180);
       return;
     }
     renderProducts();
     renderPosts();
+    refreshOpenModal();
   }
 
   filterButtons.forEach(function (btn) {
@@ -412,6 +560,7 @@
 
   if (openCartBtn) {
     openCartBtn.addEventListener('click', function () {
+      lastConfirmedOrder = null;
       renderCartDrawer();
       cartDialog.open(openCartBtn);
     });
@@ -419,15 +568,41 @@
 
   if (checkoutBtn) {
     checkoutBtn.addEventListener('click', function () {
-      if (cart.length === 0) {
+      const productMap = new Map();
+      currentProducts.forEach(function (p) {
+        productMap.set(p.id, p);
+      });
+
+      const orderItems = cart
+        .filter(function (row) {
+          return productMap.has(row.productId);
+        })
+        .map(function (row) {
+          const product = productMap.get(row.productId);
+          return {
+            productId: product.id,
+            name: product.name,
+            qty: row.qty,
+            price: product.price
+          };
+        });
+
+      if (orderItems.length === 0) {
         return;
       }
+
+      const created = Store.createOrder(orderItems);
+      if (!created.ok) {
+        showToast(t('cart.orderSaveError'));
+        return;
+      }
+
       cart = [];
       Store.saveCart(cart);
       syncCartBadge();
+      lastConfirmedOrder = created.order;
       renderCartDrawer();
-      cartDialog.close();
-      showToast('Demo order recorded locally. No real charge was made.');
+      showToast(t('cart.toastOrdered', { id: created.order.id }));
     });
   }
 
@@ -436,6 +611,11 @@
     if (event.key === Store.KEYS.products || event.key === Store.KEYS.posts || event.key === null) {
       renderAllData(false);
     }
+  });
+
+  // Re-render product cards, microblog grid, cart drawer, and open modals on language switch.
+  window.addEventListener('terrakopi:langchange', function () {
+    renderAllData(false);
   });
 
   setupMobileMenu();

@@ -16,17 +16,40 @@
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let isReducedMotion = reducedMotionQuery.matches;
   let userPaused = false;
-  let isTabHidden = document.hidden;
   let scrollProgress = 0;
   let smoothedScroll = 0;
-  let rendererMode = 'Static';
+  let rendererModeKey = 'initializing';
   let cleanupFns = [];
 
-  function setStatus(label) {
-    rendererMode = label;
-    if (statusEl) {
-      statusEl.textContent = '3D Backdrop: ' + label;
+  function tr(key, fallback) {
+    if (window.TerraKopiI18n && typeof window.TerraKopiI18n.t === 'function') {
+      const value = window.TerraKopiI18n.t(key);
+      if (value) {
+        return value;
+      }
     }
+    return fallback;
+  }
+
+  function renderStatusLabel() {
+    if (!statusEl) {
+      return;
+    }
+    const prefix = tr('scene.statusPrefix', '3D Backdrop: ');
+    let modeText = 'WebGPU';
+    if (rendererModeKey === 'initializing') {
+      modeText = tr('scene.initializing', 'Initializing');
+    } else if (rendererModeKey === 'webgl') {
+      modeText = tr('scene.webglFallback', 'WebGL Fallback');
+    } else if (rendererModeKey === 'canvas2d') {
+      modeText = tr('scene.canvasFallback', '2D Fallback');
+    }
+    statusEl.textContent = prefix + modeText;
+  }
+
+  function setStatus(modeKey) {
+    rendererModeKey = modeKey;
+    renderStatusLabel();
   }
 
   function updateToggleButton() {
@@ -36,11 +59,13 @@
     const paused = isReducedMotion || userPaused;
     toggleBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
     if (isReducedMotion) {
-      toggleBtn.textContent = 'Reduced Motion Active';
+      toggleBtn.textContent = tr('scene.reducedActive', 'Reduced Motion Active');
       toggleBtn.disabled = true;
     } else {
       toggleBtn.disabled = false;
-      toggleBtn.textContent = userPaused ? 'Resume 3D Motion' : 'Pause 3D Motion';
+      toggleBtn.textContent = userPaused
+        ? tr('scene.resume', 'Resume 3D Motion')
+        : tr('scene.pause', 'Pause 3D Motion');
     }
   }
 
@@ -50,16 +75,24 @@
     scrollProgress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
   }
 
+  function getCappedPixelRatio() {
+    const cap = window.innerWidth < 768 ? 1.5 : 1.75;
+    return Math.min(window.devicePixelRatio || 1, cap);
+  }
+
   // Lightweight 2D ceramic contour fallback if WebGPU, WebGL, or CDN is unavailable.
-  function startCanvas2DFallback(reasonLabel) {
-    setStatus(reasonLabel);
+  function startCanvas2DFallback() {
+    setStatus('canvas2d');
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       return;
     }
 
+    let pendingFrame = 0;
+
     function draw2D() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      pendingFrame = 0;
+      const dpr = getCappedPixelRatio();
       const w = window.innerWidth;
       const h = window.innerHeight;
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
@@ -70,7 +103,7 @@
       ctx.clearRect(0, 0, w, h);
 
       const offsetY = (smoothedScroll - 0.5) * 140;
-      const cx = w * 0.78;
+      const cx = w * 0.8;
       const cy = h * 0.36 - offsetY;
 
       ctx.strokeStyle = 'rgba(139, 134, 92, 0.22)';
@@ -84,19 +117,30 @@
       ctx.strokeStyle = 'rgba(216, 115, 85, 0.24)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(w * 0.16, h * 0.72 + offsetY * 0.6, 130, 0, Math.PI * 2);
+      ctx.arc(w * 0.14, h * 0.72 + offsetY * 0.6, 130, 0, Math.PI * 2);
       ctx.stroke();
     }
 
+    computeScrollProgress();
+    smoothedScroll = scrollProgress;
     draw2D();
+
     const onScrollOrResize = function () {
+      if (isReducedMotion || userPaused) {
+        return;
+      }
       computeScrollProgress();
       smoothedScroll = scrollProgress;
-      draw2D();
+      if (!pendingFrame) {
+        pendingFrame = window.requestAnimationFrame(draw2D);
+      }
     };
     window.addEventListener('scroll', onScrollOrResize, { passive: true });
     window.addEventListener('resize', onScrollOrResize);
     cleanupFns.push(function () {
+      if (pendingFrame) {
+        window.cancelAnimationFrame(pendingFrame);
+      }
       window.removeEventListener('scroll', onScrollOrResize);
       window.removeEventListener('resize', onScrollOrResize);
     });
@@ -127,8 +171,8 @@
       roughness: 0.78,
       metalness: 0.05
     });
-    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.085, 18, 72), oliveMat);
-    outerRing.position.set(2.3, 0.4, -1.6);
+    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.085, 18, 72), oliveMat);
+    outerRing.position.set(2.5, 0.4, -1.6);
     outerRing.rotation.set(0.55, -0.35, 0.12);
     rig.add(outerRing);
 
@@ -138,8 +182,8 @@
       roughness: 0.82,
       metalness: 0.04
     });
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.18, 1.55, 36, 1, true), beigeMat);
-    cone.position.set(2.45, 0.3, -1.1);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.2, 1.58, 36, 1, true), beigeMat);
+    cone.position.set(2.65, 0.3, -1.1);
     cone.rotation.set(Math.PI + 0.28, 0.4, -0.18);
     rig.add(cone);
 
@@ -149,24 +193,24 @@
       roughness: 0.62,
       metalness: 0.08
     });
-    const accentRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.06, 16, 64), terracottaMat);
-    accentRing.position.set(2.3, 1.02, -0.95);
+    const accentRing = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.06, 16, 64), terracottaMat);
+    accentRing.position.set(2.5, 1.04, -0.95);
     accentRing.rotation.set(Math.PI / 2 + 0.28, 0, -0.18);
     rig.add(accentRing);
 
-    // Subtle floating roasted bean forms in deep navy/espresso.
+    // Subtle roasted bean forms balanced across left and right edges on wide screens.
     const beanMat = new THREE.MeshStandardMaterial({
       color: 0x262C3D,
       roughness: 0.55,
       metalness: 0.1
     });
-    const beanGeo = new THREE.SphereGeometry(0.18, 16, 12);
+    const beanGeo = new THREE.SphereGeometry(0.19, 16, 12);
     const beanCoords = [
-      [-3.1, 1.65, -1.8, 1.35],
-      [-2.4, -1.45, -1.2, 1.05],
-      [0.65, -2.15, -2.1, 1.2],
-      [3.35, -1.55, -1.6, 0.95],
-      [-1.1, 2.35, -2.4, 1.1]
+      [-3.7, 1.65, -1.7, 1.35],
+      [-3.0, -1.45, -1.2, 1.08],
+      [0.45, -2.2, -2.1, 1.18],
+      [3.75, -1.55, -1.5, 1.0],
+      [-1.55, 2.35, -2.3, 1.12]
     ];
 
     const beans = beanCoords.map(function (cfg) {
@@ -175,7 +219,7 @@
       mesh.scale.set(cfg[3], cfg[3] * 0.68, cfg[3] * 0.52);
       mesh.rotation.set(cfg[0], cfg[1], 0.4);
       rig.add(mesh);
-      return { mesh: mesh, baseY: cfg[1], phase: cfg[0] * 1.4 };
+      return { mesh: mesh, baseY: cfg[1], baseRotY: cfg[1], phase: cfg[0] * 1.4 };
     });
 
     return {
@@ -192,7 +236,7 @@
   async function initRenderer() {
     let THREE = null;
     let renderer = null;
-    let modeLabel = 'WebGL';
+    let modeKey = 'webgl';
 
     // Try WebGPU first when the browser exposes a real GPU adapter.
     if (typeof navigator !== 'undefined' && navigator.gpu) {
@@ -208,7 +252,7 @@
             });
             await gpuRenderer.init();
             renderer = gpuRenderer;
-            modeLabel = 'WebGPU';
+            modeKey = 'webgpu';
           }
         }
       } catch (err) {
@@ -228,7 +272,7 @@
             antialias: true,
             powerPreference: 'low-power'
           });
-          modeLabel = 'WebGL Fallback';
+          modeKey = 'webgl';
         }
       } catch (err) {
         renderer = null;
@@ -236,113 +280,109 @@
     }
 
     if (!renderer || !THREE) {
-      startCanvas2DFallback('2D Fallback');
+      startCanvas2DFallback();
       return;
     }
 
-    setStatus(modeLabel);
+    setStatus(modeKey);
     const rigData = buildSculptureScene(THREE);
 
-    function resize() {
+    function applyViewportFraming() {
       const width = window.innerWidth;
       const height = window.innerHeight;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.setPixelRatio(getCappedPixelRatio());
       renderer.setSize(width, height, false);
       rigData.camera.aspect = width / Math.max(1, height);
       rigData.camera.updateProjectionMatrix();
 
-      // Keep sculpture gently offset on narrower mobile viewports.
-      const narrow = width < 760;
-      rigData.rig.scale.setScalar(narrow ? 0.72 : 1);
-      rigData.rig.position.x = narrow ? -0.6 : 0;
+      if (width < 768) {
+        rigData.rig.scale.setScalar(0.72);
+        rigData.rig.position.x = -0.65;
+      } else if (width >= 1200) {
+        // Fill wide laptop and desktop margins evenly without crowding central copy.
+        rigData.rig.scale.setScalar(1.16);
+        rigData.rig.position.x = 0.25;
+      } else {
+        rigData.rig.scale.setScalar(1);
+        rigData.rig.position.x = 0;
+      }
     }
 
-    resize();
-    computeScrollProgress();
-    smoothedScroll = scrollProgress;
-
-    let elapsed = 0;
-    let lastTimestamp = performance.now();
-    let rafId = 0;
-
-    function renderFrame(timestamp) {
-      const dt = Math.min(0.05, Math.max(0, (timestamp - lastTimestamp) / 1000));
-      lastTimestamp = timestamp;
-
-      const shouldAnimate = !isReducedMotion && !userPaused && !isTabHidden;
-      if (shouldAnimate) {
-        elapsed += dt;
-        smoothedScroll += (scrollProgress - smoothedScroll) * 0.08;
-      } else {
-        smoothedScroll = scrollProgress;
-      }
-
-      // Scroll-responsive choreography from hero to footer.
-      rigData.rig.position.y = 0.45 - smoothedScroll * 1.45;
-      rigData.rig.rotation.y = smoothedScroll * 1.25 + (shouldAnimate ? elapsed * 0.14 : 0);
-      rigData.rig.rotation.x = 0.08 + smoothedScroll * 0.35;
-
-      rigData.outerRing.rotation.z = 0.12 + smoothedScroll * 1.1 + (shouldAnimate ? elapsed * 0.18 : 0);
-      rigData.accentRing.rotation.z = -0.18 - smoothedScroll * 0.9;
+    function applyScrollPose(progress) {
+      rigData.rig.position.y = 0.45 - progress * 1.45;
+      rigData.rig.rotation.y = progress * 1.35;
+      rigData.rig.rotation.x = 0.08 + progress * 0.35;
+      rigData.outerRing.rotation.z = 0.12 + progress * 1.2;
+      rigData.accentRing.rotation.z = -0.18 - progress * 0.95;
 
       for (let i = 0; i < rigData.beans.length; i += 1) {
         const b = rigData.beans[i];
-        const drift = shouldAnimate ? Math.sin(elapsed * 0.8 + b.phase) * 0.12 : 0;
-        b.mesh.position.y = b.baseY + drift + smoothedScroll * 0.5;
-        if (shouldAnimate) {
-          b.mesh.rotation.y += dt * 0.25;
-        }
+        b.mesh.position.y = b.baseY + Math.sin(progress * Math.PI * 2 + b.phase) * 0.14 + progress * 0.52;
+        b.mesh.rotation.y = b.baseRotY + progress * 1.4;
       }
+    }
 
+    function drawOnce() {
+      applyScrollPose(smoothedScroll);
       try {
         renderer.render(rigData.scene, rigData.camera);
       } catch (err) {
-        // Stop loop silently if GPU context is lost mid-session.
         if (rafId) {
           window.cancelAnimationFrame(rafId);
+          rafId = 0;
         }
+      }
+    }
+
+    let rafId = 0;
+
+    // Pause-on-idle loop: runs only while smoothedScroll catches up after scroll events.
+    function stepSettle() {
+      rafId = 0;
+      if (isReducedMotion || userPaused || document.hidden) {
         return;
       }
 
-      if (shouldAnimate) {
-        rafId = window.requestAnimationFrame(renderFrame);
-      } else {
-        rafId = 0;
-      }
-    }
-
-    function scheduleRender() {
-      if (rafId) {
+      const delta = scrollProgress - smoothedScroll;
+      if (Math.abs(delta) <= 0.0008) {
+        smoothedScroll = scrollProgress;
+        drawOnce();
         return;
       }
-      lastTimestamp = performance.now();
-      rafId = window.requestAnimationFrame(renderFrame);
+
+      smoothedScroll += delta * 0.14;
+      drawOnce();
+      rafId = window.requestAnimationFrame(stepSettle);
     }
 
-    // Always draw initial static frame immediately (even when reduced-motion is active).
-    renderFrame(performance.now());
-    if (!isReducedMotion && !userPaused) {
-      scheduleRender();
+    function triggerSettle() {
+      if (isReducedMotion || userPaused || document.hidden) {
+        return;
+      }
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(stepSettle);
+      }
     }
+
+    applyViewportFraming();
+    computeScrollProgress();
+    smoothedScroll = scrollProgress;
+    // Render one initial frame on load, then stay idle until scroll or resize.
+    drawOnce();
 
     const onScroll = function () {
       computeScrollProgress();
-      if (isReducedMotion || userPaused) {
-        renderFrame(performance.now());
-      } else {
-        scheduleRender();
-      }
+      triggerSettle();
     };
 
     const onResize = function () {
-      resize();
-      renderFrame(performance.now());
-    };
-
-    const onVisibility = function () {
-      isTabHidden = document.hidden;
-      if (!isTabHidden && !isReducedMotion && !userPaused) {
-        scheduleRender();
+      applyViewportFraming();
+      computeScrollProgress();
+      if (isReducedMotion || userPaused) {
+        drawOnce();
+      } else {
+        smoothedScroll = scrollProgress;
+        drawOnce();
       }
     };
 
@@ -352,23 +392,26 @@
       }
       userPaused = !userPaused;
       updateToggleButton();
-      if (!userPaused) {
-        scheduleRender();
+      if (userPaused && rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (!userPaused) {
+        computeScrollProgress();
+        triggerSettle();
       }
     };
 
     const onReducedMotionChange = function (event) {
       isReducedMotion = event.matches;
       updateToggleButton();
-      renderFrame(performance.now());
-      if (!isReducedMotion && !userPaused) {
-        scheduleRender();
+      if (isReducedMotion && rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
       }
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
-    document.addEventListener('visibilitychange', onVisibility);
     if (toggleBtn) {
       toggleBtn.addEventListener('click', onToggle);
     }
@@ -379,13 +422,19 @@
     cleanupFns.push(function () {
       if (rafId) {
         window.cancelAnimationFrame(rafId);
+        rafId = 0;
       }
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
-      document.removeEventListener('visibilitychange', onVisibility);
     });
   }
 
+  window.addEventListener('terrakopi:langchange', function () {
+    renderStatusLabel();
+    updateToggleButton();
+  });
+
+  renderStatusLabel();
   updateToggleButton();
   initRenderer();
 })();

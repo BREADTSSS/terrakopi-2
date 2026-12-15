@@ -1,6 +1,30 @@
 (function () {
   'use strict';
 
+  function tr(key, fallback) {
+    if (window.TerraKopiI18n && typeof window.TerraKopiI18n.t === 'function') {
+      const value = window.TerraKopiI18n.t(key);
+      if (value) {
+        return value;
+      }
+    }
+    return fallback;
+  }
+
+  function getLocalizedProduct(product) {
+    if (window.TerraKopiI18n && typeof window.TerraKopiI18n.localizeProduct === 'function') {
+      return window.TerraKopiI18n.localizeProduct(product);
+    }
+    return Object.assign({}, product, { categoryLabel: product.category });
+  }
+
+  function getLocalizedPost(post) {
+    if (window.TerraKopiI18n && typeof window.TerraKopiI18n.localizePost === 'function') {
+      return window.TerraKopiI18n.localizePost(post);
+    }
+    return Object.assign({}, post, { categoryLabel: post.category });
+  }
+
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) {
@@ -20,7 +44,7 @@
     const row = el('div', 'loading-row');
     const spinner = el('span', 'spinner');
     spinner.setAttribute('aria-hidden', 'true');
-    const label = el('span', '', message || 'Loading TerraKopi catalog...');
+    const label = el('span', '', message || tr('catalog.loading', 'Loading TerraKopi catalog...'));
 
     row.appendChild(spinner);
     row.appendChild(label);
@@ -59,12 +83,13 @@
 
   function createProductCard(product, handlers) {
     const S = window.TerraKopiSanitize;
+    const view = getLocalizedProduct(product);
     const card = el('article', product.featured ? 'product-card product-card--featured' : 'product-card');
 
     const media = el('div', 'product-media');
     const img = document.createElement('img');
     img.src = S.sanitizeImagePath(product.image);
-    img.alt = product.name + ' studio product view';
+    img.alt = view.name;
     img.width = 720;
     img.height = 720;
     img.loading = 'lazy';
@@ -74,21 +99,21 @@
     const body = el('div', 'product-body');
     const metaRow = el('div', 'product-meta-row');
     const tagClass = product.category === 'Single-Origin Beans' ? 'tag tag--olive' : 'tag';
-    metaRow.appendChild(el('span', tagClass, product.category));
+    metaRow.appendChild(el('span', tagClass, view.categoryLabel));
     metaRow.appendChild(el('span', 'product-price', S.formatUsd(product.price)));
 
-    const title = el('h3', 'product-title', product.name);
-    const origin = el('p', 'product-origin', product.origin + ' | ' + product.weight);
-    const desc = el('p', 'product-desc', product.description);
+    const title = el('h3', 'product-title', view.name);
+    const origin = el('p', 'product-origin', view.origin + ' | ' + view.weight);
+    const desc = el('p', 'product-desc', view.description);
 
     const actions = el('div', 'product-actions');
-    const addBtn = el('button', 'btn btn-primary', 'Add to Bag');
+    const addBtn = el('button', 'btn btn-primary', tr('catalog.addToBag', 'Add to Bag'));
     addBtn.type = 'button';
     addBtn.addEventListener('click', function () {
       handlers.onAddToBag(product);
     });
 
-    const detailBtn = el('button', 'btn btn-secondary', 'View Notes');
+    const detailBtn = el('button', 'btn btn-secondary', tr('catalog.viewNotes', 'View Notes'));
     detailBtn.type = 'button';
     detailBtn.addEventListener('click', function () {
       handlers.onViewDetails(product, detailBtn);
@@ -109,19 +134,20 @@
   }
 
   function createPostCard(post, onRead) {
+    const view = getLocalizedPost(post);
     const card = el('article', 'post-card');
 
     const meta = el('div', 'post-meta');
-    meta.appendChild(el('span', 'tag', post.category));
+    meta.appendChild(el('span', 'tag', view.categoryLabel));
     const timeEl = el('time', '', post.date);
     timeEl.setAttribute('datetime', post.date);
     meta.appendChild(timeEl);
 
-    const title = el('h3', 'post-title', post.title);
-    const excerpt = el('p', 'post-excerpt', post.excerpt);
+    const title = el('h3', 'post-title', view.title);
+    const excerpt = el('p', 'post-excerpt', view.excerpt);
 
     const footer = el('div', 'post-footer');
-    const readBtn = el('button', 'btn btn-secondary btn-sm', 'Read Update');
+    const readBtn = el('button', 'btn btn-secondary btn-sm', tr('updates.readUpdate', 'Read Update'));
     readBtn.type = 'button';
     readBtn.addEventListener('click', function () {
       onRead(post, readBtn);
@@ -135,7 +161,7 @@
     return card;
   }
 
-  function createDialogController(backdropEl, closeButtonEl) {
+  function createDialogController(backdropEl, closeButtonEl, onClose) {
     let returnFocusEl = null;
 
     function isOpen() {
@@ -157,6 +183,9 @@
       }
       backdropEl.hidden = true;
       document.body.style.overflow = '';
+      if (typeof onClose === 'function') {
+        onClose();
+      }
       if (returnFocusEl && typeof returnFocusEl.focus === 'function') {
         returnFocusEl.focus();
       }
