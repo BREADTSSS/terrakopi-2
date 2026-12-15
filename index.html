@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TerraKopi | Indonesian Single-Origin Coffee and Manual Brew Gear</title>
+  <meta name="description" content="Weekly small-batch Indonesian single-origin Arabica coffee from Toraja, Gayo, and Kintamani alongside handcrafted stoneware ceramic drippers and gooseneck kettles.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body id="top">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <div class="scene-backdrop" aria-hidden="true">
+    <canvas id="terrakopi-scene" class="scene-canvas"></canvas>
+  </div>
+
+  <div class="page-shell">
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="#top" class="brand-wordmark" aria-label="TerraKopi Home">
+          <span>TerraKopi</span>
+          <span class="brand-mark-dot" aria-hidden="true"></span>
+        </a>
+
+        <nav class="desktop-nav" aria-label="Primary navigation">
+          <a class="nav-link" href="#about">About Us</a>
+          <a class="nav-link" href="#products">Products</a>
+          <a class="nav-link" href="#updates">Updates</a>
+        </nav>
+
+        <div class="header-actions">
+          <a class="btn btn-primary header-cta" href="#products">Shop Fresh Roast</a>
+          <button
+            id="mobile-menu-btn"
+            class="menu-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="mobile-nav-drawer"
+          >
+            <span>Menu</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="mobile-nav-drawer" class="mobile-drawer" hidden>
+        <nav class="container" aria-label="Mobile navigation">
+          <ul class="mobile-nav-list">
+            <li><a class="nav-link mobile-nav-link" href="#about">About Us</a></li>
+            <li><a class="nav-link mobile-nav-link" href="#products">Products</a></li>
+            <li><a class="nav-link mobile-nav-link" href="#updates">Updates</a></li>
+          </ul>
+          <a class="btn btn-primary mobile-nav-link w-full" href="#products">Shop Fresh Roast</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section class="hero-section" aria-labelledby="hero-heading">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <h1 id="hero-heading" class="hero-title">
+              Indonesian single-origin coffee, <em>poured clear</em> at your desk.
+            </h1>
+            <p class="hero-subtitle">
+              We roast traceable Toraja, Gayo, and Kintamani Arabica in weekly small batches and pair every lot with stoneware ceramic drippers and balanced gooseneck kettles. Brew a calm, cafe-clarity cup between work sessions without leaving your workspace.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#products">Shop Fresh Roast</a>
+              <button id="hero-gear-btn" class="btn btn-secondary" type="button">Browse Brew Gear</button>
+            </div>
+            <div class="hero-meta-strip">
+              <span class="hero-meta-item"><strong>Roast cycle:</strong> Every Tuesday</span>
+              <span class="hero-meta-item"><strong>Origins:</strong> Toraja, Gayo, Kintamani</span>
+              <span class="hero-meta-item"><strong>Tools:</strong> Stoneware and Steel</span>
+            </div>
+          </div>
+
+          <figure class="hero-visual-card m-0">
+            <div class="hero-photo-frame">
+              <img
+                src="./assets/images/hero-pour-over.jpg"
+                alt="Handcrafted speckled cream stoneware ceramic dripper on a glass carafe, matte deep-navy gooseneck kettle mid-pour, and a TerraKopi single-origin coffee bag on warm stone"
+                width="960"
+                height="720"
+                fetchpriority="high"
+                decoding="sync"
+              >
+            </div>
+            <figcaption class="hero-caption-bar">
+              <span class="hero-caption-title">Deskside Pour-Over Setup</span>
+              <span>Toraja Sapan 250g, Dripper 02, 600ml Kettle</span>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="features-section" aria-labelledby="features-heading">
+        <div class="container">
+          <h2 id="features-heading" class="sr-only">Core benefits of TerraKopi</h2>
+          <div class="features-grid">
+            <article class="feature-panel">
+              <span class="feature-index" aria-hidden="true">01</span>
+              <h3 class="feature-title">Weekly Small-Batch Roasts</h3>
+              <p class="feature-desc">
+                Every bag is roasted on Tuesdays to light-medium filter profiles and stamped with its roast date so aromatics stay bright through your workweek.
+              </p>
+            </article>
+
+            <article class="feature-panel feature-panel--olive">
+              <span class="feature-index" aria-hidden="true">02</span>
+              <h3 class="feature-title">Traceable Highland Lots</h3>
+              <p class="feature-desc">
+                We source direct washed and natural micro-lots from North Toraja, Aceh Gayo, and Bali Kintamani farms above 1,450 meters.
+              </p>
+            </article>
+
+            <article class="feature-panel feature-panel--beige">
+              <span class="feature-index" aria-hidden="true">03</span>
+              <h3 class="feature-title">Tactile Manual Brew Gear</h3>
+              <p class="feature-desc">
+                High-fire stoneware drippers hold heat steadily while narrow gooseneck spouts give predictable flow control for repeatable three-minute pours.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="about" class="section" aria-labelledby="about-heading">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker">About Us</span>
+            <h2 id="about-heading" class="section-title">From Indonesian highland mills to quiet desk rituals</h2>
+          </div>
+
+          <div class="about-grid">
+            <div class="about-story-card">
+              <p>
+                TerraKopi started with a practical observation: people who care about typography, code, and craft often settle for stale office coffee because manual brewing feels fussy.
+              </p>
+              <p>
+                We bridge traceable Indonesian Arabica producers with minimalist ceramic and stainless tools built for daily repetition. Each bean lot ships with a straightforward 1:16 water ratio so your morning pour takes three minutes and tastes clean from first sip to last.
+              </p>
+              <p>
+                No subscription traps or crowded menus. Just three rotating archipelago origins and the two vessels needed to brew them cleanly.
+              </p>
+            </div>
+
+            <aside class="about-origins-card" aria-label="Indonesian coffee origins">
+              <h3>Current Harvest Ledger</h3>
+              <ul class="origin-list">
+                <li class="origin-item">
+                  <div class="origin-name">
+                    <span>North Toraja, South Sulawesi</span>
+                    <span class="origin-elevation">1,650 MASL</span>
+                  </div>
+                  <p class="origin-notes">Washed process. Dark cacao, roasted hazelnut, crisp tamarind.</p>
+                </li>
+                <li class="origin-item">
+                  <div class="origin-name">
+                    <span>Bener Meriah, Aceh Gayo</span>
+                    <span class="origin-elevation">1,550 MASL</span>
+                  </div>
+                  <p class="origin-notes">Wet-hulled highland lot. Sweet cedar spice, dried fig, clean finish.</p>
+                </li>
+                <li class="origin-item">
+                  <div class="origin-name">
+                    <span>Bangli Highlands, Bali Kintamani</span>
+                    <span class="origin-elevation">1,450 MASL</span>
+                  </div>
+                  <p class="origin-notes">Raised-bed natural. Candied mandarin, jasmine tea, bright acidity.</p>
+                </li>
+              </ul>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <section id="products" class="section" aria-labelledby="products-heading">
+        <div class="container">
+          <div class="section-header-row">
+            <div class="section-header mb-0">
+              <span class="section-kicker">Product Showcase</span>
+              <h2 id="products-heading" class="section-title">Fresh roasts and manual brew gear</h2>
+              <p class="section-lead">
+                Catalog items sync directly with browser localStorage. Updates saved in the Admin Dashboard appear here immediately.
+              </p>
+            </div>
+
+            <div class="catalog-toolbar">
+              <div class="filter-group" role="group" aria-label="Filter products by category">
+                <button class="filter-btn" type="button" data-filter="All" aria-pressed="true">All</button>
+                <button class="filter-btn" type="button" data-filter="Single-Origin Beans" aria-pressed="false">Single-Origin Beans</button>
+                <button class="filter-btn" type="button" data-filter="Brew Gear" aria-pressed="false">Brew Gear</button>
+              </div>
+              <button id="open-cart-btn" class="btn btn-dark" type="button">
+                <span>Brew Bag (<span id="cart-count">0</span>)</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="catalog-container" class="bento-catalog" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section id="updates" class="section" aria-labelledby="updates-heading">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker">Microblog and Latest Updates</span>
+            <h2 id="updates-heading" class="section-title">Roast logs, kiln batches, and brew notes</h2>
+            <p class="section-lead">
+              Short notes from the roastery and ceramics studio, editable from the Admin Dashboard.
+            </p>
+          </div>
+
+          <div id="posts-container" class="journal-grid" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section id="community" class="section" aria-labelledby="community-heading">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker">Sample Reader Notes</span>
+            <h2 id="community-heading" class="section-title">How desk brewers use TerraKopi</h2>
+          </div>
+
+          <div class="social-proof-banner" role="note">
+            <span class="tag tag--demo">Demonstration Content</span>
+            <span>The three customer stories below are realistic sample placeholders created for storefront layout demonstration, not verified customer reviews.</span>
+          </div>
+
+          <div class="testimonials-grid">
+            <article class="testimonial-card">
+              <blockquote class="testimonial-quote m-0">
+                "Toraja Sapan stays sweet even when a design review runs long and my mug cools down. The stoneware dripper holds heat far better than my old plastic cone."
+              </blockquote>
+              <div class="testimonial-author">
+                <span class="author-initials" aria-hidden="true">NP</span>
+                <div>
+                  <div class="author-name">Nadia Pratama</div>
+                  <div class="author-role">Product Designer, Remote (Demo Sample)</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="testimonial-card">
+              <blockquote class="testimonial-quote m-0">
+                "The 600ml kettle sits right beside my monitor without crowding the desk. Three minutes with the 1:16 Gayo recipe resets my head before afternoon debugging."
+              </blockquote>
+              <div class="testimonial-author">
+                <span class="author-initials" aria-hidden="true">RK</span>
+                <div>
+                  <div class="author-name">Raka Kusuma</div>
+                  <div class="author-role">Frontend Engineer, Jakarta (Demo Sample)</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="testimonial-card">
+              <blockquote class="testimonial-quote m-0">
+                "Having Kintamani roasted on Tuesday and delivered with exact grind and water targets took the guesswork out of switching from espresso pods to pour-over."
+              </blockquote>
+              <div class="testimonial-author">
+                <span class="author-initials" aria-hidden="true">ML</span>
+                <div>
+                  <div class="author-name">Maya Lim</div>
+                  <div class="author-role">Independent Brand Strategist (Demo Sample)</div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a href="#top" class="brand-wordmark">
+              <span>TerraKopi</span>
+              <span class="brand-mark-dot" aria-hidden="true"></span>
+            </a>
+            <p class="footer-note">
+              Indonesian single-origin Arabica coffee and stoneware manual brew tools for calm home workspaces.
+            </p>
+          </div>
+
+          <div>
+            <h2 class="footer-heading">Navigation</h2>
+            <ul class="footer-links">
+              <li><a href="#about">About Us</a></li>
+              <li><a href="#products">Products</a></li>
+              <li><a href="#updates">Latest Updates</a></li>
+              <li><a href="./admin.html">Admin Dashboard (Demo)</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h2 class="footer-heading">Contact (Demo)</h2>
+            <ul class="footer-links">
+              <li><a href="mailto:hello@terrakopi.example">hello@terrakopi.example</a></li>
+              <li><span>Roastery Studio: Bandung, West Java</span></li>
+              <li><span>Roast dispatch: Wednesdays, 09:00 WIB</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <p>&copy; 2026 TerraKopi Demo Storefront. All product and review entries are demonstration content.</p>
+          <div class="motion-controls">
+            <span id="renderer-status" class="renderer-pill">3D Backdrop: Initializing</span>
+            <button id="toggle-motion-btn" class="btn-footer-toggle" type="button" aria-pressed="false">
+              Pause 3D Motion
+            </button>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Detail Modal (Product Notes & Microblog Reader) -->
+  <div id="detail-modal-backdrop" class="overlay-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+      <div class="modal-header">
+        <div>
+          <span id="detail-modal-tag" class="tag"></span>
+          <h2 id="detail-modal-title" class="mt-sm"></h2>
+        </div>
+        <button id="detail-modal-close" class="btn btn-secondary btn-sm" type="button" aria-label="Close dialog">
+          Close
+        </button>
+      </div>
+      <div id="detail-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Slide-Over Brew Bag Drawer -->
+  <div id="cart-drawer-backdrop" class="overlay-backdrop overlay-backdrop--drawer" hidden>
+    <aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title">
+      <div class="modal-header">
+        <h2 id="cart-drawer-title">Your Brew Bag</h2>
+        <button id="cart-drawer-close" class="btn btn-secondary btn-sm" type="button" aria-label="Close brew bag">
+          Close
+        </button>
+      </div>
+      <div id="cart-items-list" class="cart-items"></div>
+      <div class="cart-summary">
+        <div class="cart-total-row">
+          <span>Demo Subtotal</span>
+          <span id="cart-subtotal">$0.00</span>
+        </div>
+        <button id="cart-checkout-btn" class="btn btn-primary" type="button">Place Demo Order</button>
+        <p class="form-hint">Demonstration storefront only. No payment or personal data is collected.</p>
+      </div>
+    </aside>
+  </div>
+
+  <div id="status-toast" class="status-toast" role="status" aria-live="polite" hidden></div>
+
+  <script defer src="./js/sanitize.js"></script>
+  <script defer src="./js/store.js"></script>
+  <script defer src="./js/components.js"></script>
+  <script defer src="./js/app.js"></script>
+  <script defer src="./js/scene.js"></script>
+</body>
+</html>
