@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TerraKopi Admin Demo | Catalog and Microblog Manager</title>
+  <meta name="description" content="Client-side demonstration admin dashboard for TerraKopi product and microblog CRUD using browser localStorage.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <div class="page-shell">
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="./index.html" class="brand-wordmark" aria-label="Return to TerraKopi storefront">
+          <span>TerraKopi</span>
+          <span class="brand-mark-dot" aria-hidden="true"></span>
+        </a>
+
+        <div class="header-actions">
+          <a class="btn btn-secondary btn-sm" href="./index.html">View Storefront</a>
+          <button id="admin-logout-btn" class="btn btn-dark btn-sm" type="button" hidden>Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="container">
+      <section class="security-banner" role="alert" aria-labelledby="security-banner-title">
+        <h2 id="security-banner-title" class="security-banner-title">
+          Demo Authentication Notice (Not Production Security)
+        </h2>
+        <p>
+          This admin login is for browser demonstration only. Client-side storage (localStorage and sessionStorage) cannot protect sensitive data or enforce access control because any visitor can inspect or modify browser state. In production, replace this screen with server-side authentication using HttpOnly cookies, JWTs, or OAuth and validate permissions on the server.
+        </p>
+      </section>
+
+      <!-- Demo Login View -->
+      <section id="login-view" class="admin-login-wrap" aria-labelledby="login-heading">
+        <h1 id="login-heading">Demo Admin Sign In</h1>
+        <p class="section-lead">
+          Manage TerraKopi products and microblog entries locally in your browser without a database connection.
+        </p>
+
+        <div class="demo-cred-box">
+          <strong>Public Demo Access:</strong> Enter <code>demo@terrakopi.local</code> and passphrase <code>terrakopi-demo</code> to open the local CRUD workspace.
+        </div>
+
+        <form id="login-form" class="form-stack" novalidate>
+          <div class="form-field">
+            <label class="form-label" for="login-email">Demo Email</label>
+            <input
+              id="login-email"
+              class="form-input"
+              type="email"
+              name="email"
+              autocomplete="username"
+              placeholder="demo@terrakopi.local"
+              maxlength="80"
+              required
+            >
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="login-passphrase">Demo Passphrase</label>
+            <input
+              id="login-passphrase"
+              class="form-input"
+              type="password"
+              name="passphrase"
+              autocomplete="current-password"
+              placeholder="Enter demo passphrase"
+              maxlength="64"
+              required
+            >
+          </div>
+
+          <div id="login-feedback" class="form-feedback form-feedback--error" role="alert" hidden></div>
+
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">Open Demo Workspace</button>
+            <button id="fill-demo-btn" class="btn btn-secondary" type="button">Fill Demo Fields</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Authenticated Demo Workspace -->
+      <section id="workspace-view" aria-labelledby="workspace-heading" hidden>
+        <div class="admin-topbar">
+          <div>
+            <h1 id="workspace-heading" class="section-title">Catalog and Microblog Workspace</h1>
+            <p class="section-lead">
+              Every save writes validated, escaped data to localStorage and updates index.html immediately.
+            </p>
+          </div>
+          <a class="btn btn-secondary" href="./index.html">Inspect Live Storefront</a>
+        </div>
+
+        <div class="admin-tabs" role="tablist" aria-label="Admin sections">
+          <button
+            id="tab-products"
+            class="tab-btn"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            aria-controls="panel-products"
+          >
+            Products (<span id="products-tab-count">0</span>)
+          </button>
+          <button
+            id="tab-posts"
+            class="tab-btn"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-posts"
+          >
+            Microblog Updates (<span id="posts-tab-count">0</span>)
+          </button>
+        </div>
+
+        <!-- Product CRUD Panel -->
+        <div id="panel-products" role="tabpanel" aria-labelledby="tab-products">
+          <div class="admin-grid">
+            <section class="admin-card" aria-labelledby="product-form-heading">
+              <h2 id="product-form-heading">Add Product</h2>
+              <form id="product-form" class="form-stack" novalidate>
+                <input id="product-id" type="hidden" value="">
+
+                <div class="form-field">
+                  <label class="form-label" for="product-name">Product Name (max 80 chars)</label>
+                  <input
+                    id="product-name"
+                    class="form-input"
+                    type="text"
+                    placeholder="e.g. Flores Bajawa Honey"
+                    maxlength="80"
+                    required
+                  >
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label" for="product-category">Category</label>
+                  <select id="product-category" class="form-select" required>
+                    <option value="Single-Origin Beans">Single-Origin Beans</option>
+                    <option value="Brew Gear">Brew Gear</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label" for="product-price">Price in USD (non-negative)</label>
+                  <input
+                    id="product-price"
+                    class="form-input"
+                    type="number"
+                    min="0"
+                    max="10000"
+                    step="0.01"
+                    placeholder="19.50"
+                    required
+                  >
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label" for="product-origin">Origin or Material Detail (max 80 chars)</label>
+                  <input
+                    id="product-origin"
+                    class="form-input"
+                    type="text"
+                    placeholder="e.g. Ngada, Flores (1,500 MASL)"
+                    maxlength="80"
+                    required
+                  >
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label" for="product-weight">Weight or Capacity (max 40 chars)</label>
+                  <input
+                    id="product-weight"
+                    class="form-input"
+                    type="text"
+                    placeholder="e.g. 250g Whole Bean"
+                    maxlength="40"
+                    value="250g Whole Bean"
+                  >
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label" for="product-image">Product Image Asset</label>
+                  <select id="product-image" class="form-select">
+                    <option value="./assets/images/product-toraja.jpg">Toraja Bean Pouch (Cream / Terracotta)</option>
+                    <option value="./assets/images/product-gayo.jpg">Gayo Bean Pouch (Olive / Cream)</option>
+                    <option value="./assets/images/product-kintamani.jpg">Kintamani Bean Pouch (Beige / Citrus)</option>
+                    <option value="./assets/images/product-dripper.jpg">Stoneware Ceramic Dripper 02</option>
+                    <option value="./assets/images/product-kettle.jpg">Precision Gooseneck Kettle</option>
+                    <option value="./assets/images/hero-pour-over.jpg">Full Deskside Pour-Over Setup</option>
+                  </select>
+                  <span class="form-hint">Only allowlisted relative image paths are permitted to prevent unsafe URLs.</span>
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label" for="product-description">Description (10 to 260 chars)</label>
+                  <textarea
+                    id="product-description"
+                    class="form-textarea"
+                    placeholder="Write tasting notes, process, or tool ergonomics..."
+                    maxlength="260"
+                    required
+                  ></textarea>
+                </div>
+
+                <label class="form-label checkbox-label" for="product-featured">
+                  <input id="product-featured" class="checkbox-input" type="checkbox">
+                  <span>Feature as flagship wide bento card on storefront</span>
+                </label>
+
+                <div id="product-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+
+                <div class="form-actions">
+                  <button id="product-submit-btn" class="btn btn-primary" type="submit">Save Product</button>
+                  <button id="product-cancel-btn" class="btn btn-secondary" type="button" hidden>Cancel Edit</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="admin-card" aria-labelledby="product-list-heading">
+              <h2 id="product-list-heading">Saved Products</h2>
+              <div id="admin-product-list" class="crud-list" aria-live="polite"></div>
+
+              <div class="admin-utility-bar">
+                <button id="preview-loading-btn" class="btn btn-secondary btn-sm" type="button">Preview Loading State</button>
+                <button id="simulate-corrupt-btn" class="btn btn-danger btn-sm" type="button">Test Corrupted Storage</button>
+                <button id="reset-demo-btn" class="btn btn-secondary btn-sm" type="button">Reset Demo Data</button>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Microblog CRUD Panel -->
+        <div id="panel-posts" role="tabpanel" aria-labelledby="tab-posts" hidden>
+          <div class="admin-grid">
+            <section class="admin-card" aria-labelledby="post-form-heading">
+              <h2 id="post-form-heading">Publish Microblog Update</h2>
+              <form id="post-form" class="form-stack" novalidate>
+                <input id="post-id" type="hidden" value="">
+
+                <div class="form-field">
+                  <label class="form-label" for="post-title">Update Title (4 to 100 chars)</label>
+                  <input
+                    id="post-title"
+                    class="form-input"
+                    type="text"
+                    placeholder="e.g. Friday Cupping Notes: Kintamani Natural"
+                    maxlength="100"
+                    required
+                  >
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label" for="post-category">Tag</label>
+                  <select id="post-category" class="form-select" required>
+                    <option value="Roast Log">Roast Log</option>
+                    <option value="Brew Guide">Brew Guide</option>
+                    <option value="Origin Note">Origin Note</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label" for="post-date">Date (YYYY-MM-DD)</label>
+                  <input id="post-date" class="form-input" type="date" required>
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label" for="post-excerpt">Excerpt (12 to 320 chars)</label>
+                  <textarea
+                    id="post-excerpt"
+                    class="form-textarea"
+                    placeholder="Share roast drop temperature, brew recipe, or kiln schedule..."
+                    maxlength="320"
+                    required
+                  ></textarea>
+                </div>
+
+                <div id="post-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+
+                <div class="form-actions">
+                  <button id="post-submit-btn" class="btn btn-primary" type="submit">Publish Update</button>
+                  <button id="post-cancel-btn" class="btn btn-secondary" type="button" hidden>Cancel Edit</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="admin-card" aria-labelledby="post-list-heading">
+              <h2 id="post-list-heading">Published Updates</h2>
+              <div id="admin-post-list" class="crud-list" aria-live="polite"></div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer admin-footer">
+      <div class="container footer-bottom">
+        <p>&copy; 2026 TerraKopi Demo Admin Workspace. Client-side localStorage only.</p>
+        <a class="footer-back-link" href="./index.html">Back to Public Storefront</a>
+      </div>
+    </footer>
+  </div>
+
+  <script defer src="./js/sanitize.js"></script>
+  <script defer src="./js/store.js"></script>
+  <script defer src="./js/components.js"></script>
+  <script defer src="./js/admin.js"></script>
+</body>
+</html>
