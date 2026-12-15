@@ -41,10 +41,10 @@
 
   function sanitizePrice(value) {
     const num = typeof value === 'number' ? value : Number.parseFloat(String(value));
-    if (!Number.isFinite(num) || num < 0 || num > 10000) {
+    if (!Number.isFinite(num) || num < 0 || num > 100000000) {
       return null;
     }
-    return Math.round(num * 100) / 100;
+    return Math.round(num);
   }
 
   function sanitizeImagePath(value) {
@@ -85,7 +85,7 @@
       errors.push('Choose a valid category (Single-Origin Beans or Brew Gear).');
     }
     if (price === null) {
-      errors.push('Price must be a non-negative number up to 10000.');
+      errors.push('Price must be a non-negative IDR amount up to 100000000.');
     }
     if (origin.length < 2) {
       errors.push('Origin or material detail must be at least 2 characters.');
@@ -151,9 +151,11 @@
     }
   }
 
-  function formatUsd(amount) {
+  function formatIDR(amount) {
     const safe = sanitizePrice(amount);
-    return '$' + (safe === null ? '0.00' : safe.toFixed(2));
+    const rounded = safe === null ? 0 : safe;
+    const formatted = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return 'Rp ' + formatted;
   }
 
   window.TerraKopiSanitize = {
@@ -168,6 +170,6 @@
     validateProductInput: validateProductInput,
     validatePostInput: validatePostInput,
     safeJsonParse: safeJsonParse,
-    formatUsd: formatUsd
+    formatIDR: formatIDR
   };
 })();

@@ -10,13 +10,15 @@
   };
 
   const ALLOWED_ORDER_STATUSES = ['Pending', 'Finished'];
+  const LEGACY_USD_THRESHOLD = 1000;
+  const LEGACY_USD_TO_IDR_RATE = 15500;
 
   const DEFAULT_PRODUCTS = [
     {
       id: 'prod-toraja-sapan',
       name: 'Toraja Sapan Washed',
       category: 'Single-Origin Beans',
-      price: 19.5,
+      price: 145000,
       origin: 'North Toraja, South Sulawesi (1,650 MASL)',
       weight: '250g Whole Bean',
       description: 'Weekly small-batch filter roast with dark cacao, roasted hazelnut, and a clean tamarind finish suited to V60 and flat-bottom drippers.',
@@ -27,7 +29,7 @@
       id: 'prod-gayo-pantang',
       name: 'Aceh Gayo Pantang Musara',
       category: 'Single-Origin Beans',
-      price: 18.0,
+      price: 138000,
       origin: 'Bener Meriah, Aceh (1,550 MASL)',
       weight: '250g Whole Bean',
       description: 'Wet-hulled highland Arabica offering sweet cedar spice, dried fig, and balanced body that stays clear as the cup cools at your desk.',
@@ -38,7 +40,7 @@
       id: 'prod-kintamani-citrus',
       name: 'Bali Kintamani Natural',
       category: 'Single-Origin Beans',
-      price: 20.0,
+      price: 152000,
       origin: 'Bangli Highlands, Bali (1,450 MASL)',
       weight: '250g Whole Bean',
       description: 'Volcanic soil lot dried on raised beds, bringing candied mandarin, jasmine tea aromatics, and crisp morning acidity.',
@@ -49,7 +51,7 @@
       id: 'prod-stoneware-dripper',
       name: 'Ribbed Stoneware Dripper 02',
       category: 'Brew Gear',
-      price: 38.0,
+      price: 265000,
       origin: 'Wheel-thrown Java stoneware, terracotta rim',
       weight: '1 to 2 Cups',
       description: 'High-fire speckled clay retains brew temperature evenly, with interior spiral ribs that prevent filter stall during slow pours.',
@@ -60,7 +62,7 @@
       id: 'prod-gooseneck-kettle',
       name: 'Counterbalance Gooseneck Kettle',
       category: 'Brew Gear',
-      price: 64.0,
+      price: 490000,
       origin: 'Matte 304 stainless steel, walnut grip',
       weight: '600ml Stovetop',
       description: 'Narrow spout geometry produces a steady vertical water stream for repeatable bloom saturation without wrist strain.',
@@ -68,6 +70,11 @@
       featured: false
     }
   ];
+
+  const SEED_PRICE_MAP = DEFAULT_PRODUCTS.reduce(function (acc, item) {
+    acc[item.id] = item.price;
+    return acc;
+  }, {});
 
   const DEFAULT_POSTS = [
     {
@@ -117,6 +124,23 @@
       }
     }
     return '#TK-' + String(Date.now()).slice(-4);
+  }
+
+  function convertLegacyUsdPrice(productId, rawPrice) {
+    if (Object.prototype.hasOwnProperty.call(SEED_PRICE_MAP, productId)) {
+      return SEED_PRICE_MAP[productId];
+    }
+    return Math.round((rawPrice * LEGACY_USD_TO_IDR_RATE) / 1000) * 1000;
+  }
+
+  function formatIDR(amount) {
+    const S = window.TerraKopiSanitize;
+    if (S && typeof S.formatIDR === 'function') {
+      return S.formatIDR(amount);
+    }
+    const num = Number(amount);
+    const rounded = Number.isFinite(num) && num >= 0 ? Math.round(num) : 0;
+    return 'Rp ' + String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   }
 
   function validateStoredProduct(item) {
@@ -252,7 +276,28 @@
   }
 
   function getProducts() {
-    return readCollection(KEYS.products, DEFAULT_PRODUCTS, validateStoredProduct);
+    const result = readCollection(KEYS.products, DEFAULT_PRODUCTS, validateStoredProduct);
+    if (!result.ok || result.items.length === 0) {
+      return result;
+    }
+
+    // Auto-migrate legacy USD-scale prices (< 1000) to IDR without manual cache clearing.
+    let migrated = false;
+    const normalized = result.items.map(function (item) {
+      if (item.price > 0 && item.price < LEGACY_USD_THRESHOLD) {
+        migrated = true;
+        return Object.assign({}, item, {
+          price: convertLegacyUsdPrice(item.id, item.price)
+        });
+      }
+      return item;
+    });
+
+    if (migrated) {
+      saveProducts(normalized);
+      return { ok: true, items: normalized, migrated: true };
+    }
+    return result;
   }
 
   function saveProducts(items) {
@@ -400,6 +445,38 @@
       };
     }
 
+    // Auto-migrate legacy USD-scale orders (< 1000) to IDR totals.
+    let migrated = false;
+    const normalized = sanitized.map(function (order) {
+      let orderChanged = false;
+      let recomputedTotal = 0;
+      const items = order.items.map(function (row) {
+        if (row.price > 0 && row.price < LEGACY_USD_THRESHOLD) {
+          orderChanged = true;
+          migrated = true;
+          const nextPrice = convertLegacyUsdPrice(row.productId, row.price);
+          recomputedTotal += nextPrice * row.qty;
+          return Object.assign({}, row, { price: nextPrice });
+        }
+        recomputedTotal += row.price * row.qty;
+        return row;
+      });
+
+      if (orderChanged || (order.total > 0 && order.total < LEGACY_USD_THRESHOLD)) {
+        migrated = true;
+        return Object.assign({}, order, {
+          items: items,
+          total: recomputedTotal
+        });
+      }
+      return order;
+    });
+
+    if (migrated) {
+      writeCollection(KEYS.orders, normalized);
+      return { ok: true, items: normalized, migrated: true };
+    }
+
     return { ok: true, items: sanitized };
   }
 
@@ -428,7 +505,7 @@
       id: makeOrderId(list),
       createdAt: new Date().toISOString(),
       items: items,
-      total: Math.round(total * 100) / 100,
+      total: Math.round(total),
       status: 'Pending'
     };
 
@@ -505,6 +582,7 @@
 
   window.TerraKopiStore = {
     KEYS: KEYS,
+    formatIDR: formatIDR,
     getProducts: getProducts,
     upsertProduct: upsertProduct,
     deleteProduct: deleteProduct,

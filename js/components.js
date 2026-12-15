@@ -100,7 +100,7 @@
     const metaRow = el('div', 'product-meta-row');
     const tagClass = product.category === 'Single-Origin Beans' ? 'tag tag--olive' : 'tag';
     metaRow.appendChild(el('span', tagClass, view.categoryLabel));
-    metaRow.appendChild(el('span', 'product-price', S.formatUsd(product.price)));
+    metaRow.appendChild(el('span', 'product-price', S.formatIDR(product.price)));
 
     const title = el('h3', 'product-title', view.name);
     const origin = el('p', 'product-origin', view.origin + ' | ' + view.weight);

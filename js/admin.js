@@ -167,7 +167,7 @@
     productIdInput.value = product.id;
     productNameInput.value = product.name;
     productCategoryInput.value = product.category;
-    productPriceInput.value = product.price.toFixed(2);
+    productPriceInput.value = String(Math.round(product.price));
     productOriginInput.value = product.origin;
     productWeightInput.value = product.weight;
     productImageInput.value = S.sanitizeImagePath(product.image);
@@ -246,7 +246,7 @@
 
       const header = UI.el('div', 'crud-item-header');
       header.appendChild(UI.el('span', 'crud-item-title', product.name));
-      header.appendChild(UI.el('strong', '', S.formatUsd(product.price)));
+      header.appendChild(UI.el('strong', '', S.formatIDR(product.price)));
 
       const metaText = product.category + ' | ' + product.origin + ' | ' + product.weight + (product.featured ? ' | Flagship' : '');
       card.appendChild(header);
@@ -431,7 +431,7 @@
       itemsCell.appendChild(itemsList);
 
       const totalCell = document.createElement('td');
-      totalCell.appendChild(UI.el('strong', '', S.formatUsd(order.total)));
+      totalCell.appendChild(UI.el('strong', '', S.formatIDR(order.total)));
 
       const statusCell = document.createElement('td');
       const isFinished = order.status === 'Finished';

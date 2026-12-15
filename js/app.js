@@ -139,7 +139,7 @@
     bodyEl.appendChild(img);
 
     bodyEl.appendChild(UI.el('p', 'product-origin', view.origin + ' | ' + view.weight));
-    bodyEl.appendChild(UI.el('p', 'product-price', S.formatUsd(product.price)));
+    bodyEl.appendChild(UI.el('p', 'product-price', S.formatIDR(product.price)));
     bodyEl.appendChild(UI.el('p', '', view.description));
 
     const addBtn = UI.el('button', 'btn btn-primary', t('catalog.addToBrewBag'));
@@ -289,14 +289,14 @@
     order.items.forEach(function (item) {
       const li = UI.el('li', 'order-summary-row');
       li.appendChild(UI.el('span', '', resolveOrderItemName(item) + ' x' + item.qty));
-      li.appendChild(UI.el('strong', '', S.formatUsd(item.price * item.qty)));
+      li.appendChild(UI.el('strong', '', S.formatIDR(item.price * item.qty)));
       list.appendChild(li);
     });
     card.appendChild(list);
 
     const totalRow = UI.el('div', 'order-confirm-total');
     totalRow.appendChild(UI.el('span', '', t('cart.orderTotalLabel')));
-    totalRow.appendChild(UI.el('strong', '', S.formatUsd(order.total)));
+    totalRow.appendChild(UI.el('strong', '', S.formatIDR(order.total)));
     card.appendChild(totalRow);
 
     const continueBtn = UI.el('button', 'btn btn-primary w-full', t('cart.continueShopping'));
@@ -339,7 +339,7 @@
       cartItemsEl.appendChild(
         UI.createEmptyState(t('cart.emptyTitle'), t('cart.emptyDetail'))
       );
-      cartSubtotalEl.textContent = '$0.00';
+      cartSubtotalEl.textContent = S.formatIDR(0);
       if (checkoutBtn) {
         checkoutBtn.disabled = true;
       }
@@ -356,7 +356,7 @@
       const rowEl = UI.el('div', 'cart-row');
       const top = UI.el('div', 'cart-row-top');
       top.appendChild(UI.el('strong', '', view.name));
-      top.appendChild(UI.el('span', '', S.formatUsd(lineTotal)));
+      top.appendChild(UI.el('span', '', S.formatIDR(lineTotal)));
 
       const controls = UI.el('div', 'cart-row-controls');
       const qtyGroup = UI.el('div', 'qty-group');
@@ -395,7 +395,7 @@
       cartItemsEl.appendChild(rowEl);
     });
 
-    cartSubtotalEl.textContent = S.formatUsd(subtotal);
+    cartSubtotalEl.textContent = S.formatIDR(subtotal);
     if (checkoutBtn) {
       checkoutBtn.disabled = false;
     }
